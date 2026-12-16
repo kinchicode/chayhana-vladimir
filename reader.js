@@ -183,7 +183,7 @@
     binding.classList.remove('engine');
     binding.replaceChildren();
   }
-  async function openBook(trigger) {
+  async function openBook(trigger, startPage) {
     origin = trigger;
     const id = ++generation;
     setNav(false);
@@ -192,11 +192,11 @@
     category.focus({preventScroll:true});
     sheets = Array.from({length:pages.length+1},(_,i)=>leaf(i));
     measure();
-    jump(0);
+    jump(startPage);
     if (reducedMotion.matches || !CSS.supports('clip-path','polygon(0 0,100% 0,0 100%)')) return;
     try {
       await loadEngine();
-      if (id !== generation || !dialog.open || page || gesture) return;
+      if (id !== generation || !dialog.open || page !== startPage || gesture || !large.hidden) return;
       const host = document.createElement('div');
       host.className = 'volume';
       binding.classList.add('engine');
@@ -204,16 +204,18 @@
       const width = binding.clientWidth / (binding.classList.contains('double') ? 2 : 1);
       flip = new St.PageFlip(host, {
         width:1838,height:2600,size:'stretch',minWidth:width+(binding.clientWidth===width ? 1 : 0),
-        minHeight:1,maxWidth:1000,maxHeight:1415,showCover:true,autoSize:false,
+        minHeight:1,maxWidth:1000,maxHeight:1415,showCover:true,startPage,autoSize:false,
         useMouseEvents:false,flippingTime:410,maxShadowOpacity:.48,drawShadow:true
       });
-      flip.on('flip', event => refresh(event.data));
       flip.loadFromHTML(sheets);
+      flip.on('flip', event => refresh(event.data));
       measure();
     } catch {
+      if (id !== generation || !dialog.open) return;
+      const fallbackPage = selected;
       dispose();
       sheets = Array.from({length:pages.length+1},(_,i)=>leaf(i));
-      refresh(0);
+      refresh(fallbackPage);
     }
   }
   if ('ResizeObserver' in window) new ResizeObserver(() => {
@@ -227,11 +229,15 @@
     const restore = origin?.getClientRects().length ? origin : document.querySelector('.menu-portal, .catalog-book button');
     restore?.focus({preventScroll:true});
   });
-  document.querySelectorAll('[data-open-menu]').forEach(trigger => {
+  document.querySelectorAll('[data-open-menu], .highlights [data-sheet]').forEach(trigger => {
+    // Sheet indexes refer to the full catalog. The book has a cover at index 0.
+    const startPage = trigger.hasAttribute('data-sheet') ? Number(trigger.dataset.sheet) + 1 : 0;
+    trigger.setAttribute('aria-haspopup','dialog');
+    trigger.setAttribute('aria-controls','reader');
     trigger.addEventListener('click',event=>{
       if (!dialog.showModal || event.metaKey || event.ctrlKey || event.shiftKey) return;
       event.preventDefault();
-      openBook(trigger);
+      openBook(trigger, startPage);
     });
   });
   get('.home-book').onclick = () => jump(0);

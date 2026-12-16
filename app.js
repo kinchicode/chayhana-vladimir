@@ -225,7 +225,7 @@ function viewerLink(link, list, index) {
     openViewer(list, index);
   };
 }
-document.querySelectorAll('[data-sheet]').forEach(link => viewerLink(link, pages, Number(link.dataset.sheet)));
+document.querySelectorAll('#full-menu-page [data-sheet]').forEach(link => viewerLink(link, pages, Number(link.dataset.sheet)));
 if (album) {
   const count = document.querySelector('.album-bar output');
   album.querySelectorAll('a').forEach((link, index) => viewerLink(link, photos, index));
