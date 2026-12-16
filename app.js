@@ -161,7 +161,7 @@ function displaySlide(index) {
     const slide = slides[n];
     if (!slide) continue;
     const image = stage.children[n].firstChild;
-    if (n === current && stage.clientWidth > 720) {
+    if (n === current && (stage.clientWidth * devicePixelRatio > 720 || slides === pages)) {
       image.src = slide.src;
     } else if (!image.hasAttribute('src')) image.src = slide.preview || slide.src;
   }
@@ -237,43 +237,22 @@ if (album) {
   }
   updateAlbum();
   const region = album.closest('.album');
-  const toggle = region.querySelector('.auto-photo');
-  let automatic = !reducedMotion.matches;
-  let visible = false, timer;
-  function schedule() {
-    clearInterval(timer);
-    toggle.textContent = automatic ? 'Ⅱ' : '▷';
-    toggle.setAttribute('aria-label', automatic ? 'Приостановить показ' : 'Включить показ');
-    if (!automatic || !visible || document.hidden) return;
-    timer = setInterval(() => {
-      if (!document.querySelector('dialog[open]')) goTo(album, position(album) + 1);
-    }, 6500);
-  }
-  function stop(event) {
-    if (event.target === toggle) return;
-    automatic = false;
-    schedule();
-  }
-  toggle.onclick = () => { automatic = !automatic; schedule(); };
-  for (const action of ['pointerdown','focusin','wheel']) region.addEventListener(action, stop, {passive:true});
   region.addEventListener('keydown', e => {
     if (!['ArrowLeft','ArrowRight'].includes(e.key)) return;
     e.preventDefault();
-    automatic = false;
-    schedule();
-    goTo(album,position(album) + (e.key === 'ArrowRight' ? 1 : -1));
+    movePhoto(e.key === 'ArrowRight' ? 1 : -1);
   });
-  document.addEventListener('visibilitychange',schedule);
-  if ('IntersectionObserver' in window) new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
-    schedule();
-  }, {threshold:.45}).observe(album);
-  else visible = true;
-  schedule();
   album.addEventListener('scroll', () => {
     if (parseInt(count.textContent, 10) !== position(album) + 1) updateAlbum();
   });
-  document.querySelectorAll('[data-move]').forEach(b => b.onclick = () => goTo(album, position(album) + Number(b.dataset.move)));
+  function movePhoto(delta) {
+    const target = position(album) + delta;
+    goTo(album, target, target < 0 || target >= photos.length);
+  }
+  region.querySelectorAll('[data-move]').forEach(b => b.onclick = () => {
+    b.focus({preventScroll:true});
+    movePhoto(Number(b.dataset.move));
+  });
 }
 
 // Keep the dock stable through overscroll, small reversals and keyboard resizing.

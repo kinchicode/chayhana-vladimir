@@ -11,7 +11,7 @@
   function loadEngine() {
     if (!library) library = new Promise((resolve,reject) => {
       const script = document.createElement('script');
-      script.src = 'page-flip.js';
+      script.src = 'page-flip.js?v=4';
       script.onload = resolve;
       script.onerror = reject;
       document.head.append(script);
@@ -29,8 +29,12 @@
       const image = new Image();
       image.alt = item.title;
       image.draggable = false;
-      image.dataset.src = item.src;
-      image.onerror = () => { image.onerror = null; image.src = item.preview; };
+      image.decoding = 'async';
+      image.onload = () => node.classList.remove('waiting');
+      image.onerror = () => {
+        image.onerror = null;
+        image.src = item.src;
+      };
       const folio = document.createElement('span');
       folio.className = 'folio';
       folio.textContent = n;
@@ -41,12 +45,45 @@
   function paired() {
     return flip?.getOrientation() === 'landscape' && page > 0 && page < pages.length;
   }
+  // The light pages are ready for a turn before we decode the print originals.
+  let detailTimer;
+  function prepare(i, priority) {
+    const sheet = sheets[i], image = sheet.querySelector('img');
+    image.fetchPriority = priority;
+    if (image.hasAttribute('src')) return;
+    sheet.classList.add('waiting');
+    image.src = pages[i-1].preview;
+    image.decode?.().catch(() => {});
+  }
+  async function sharpen(i) {
+    const sheet = sheets[i], image = sheet.querySelector('img');
+    const src = pages[i-1].src;
+    if (image.getAttribute('src') === src) return;
+    const full = new Image();
+    full.decoding = 'async';
+    full.src = src;
+    try {
+      await full.decode?.();
+    } catch { return; }
+    if (dialog.open && sheet === sheets[i] && (page === i || (paired() && i === page+1))) {
+      image.src = src;
+    }
+  }
   function refresh(n) {
     page = n;
     const end = paired() ? n+1 : n;
-    for (let i=Math.max(1,n-2);i<=Math.min(pages.length,end+2);i++) {
-      const image = sheets[i].querySelector('img');
-      if (!image.hasAttribute('src')) image.src = image.dataset.src;
+    clearTimeout(detailTimer);
+    const stride = flip?.getOrientation() === 'landscape' ? 2 : 1;
+    for (let i=Math.max(n,1); i<=end; i++) prepare(i,'high');
+    const ahead = Math.min(pages.length,end + (n ? stride*2 : 2));
+    for (let i=end+1; i<=ahead; i++) prepare(i,n ? 'low' : 'high');
+    for (let i=Math.max(1,n-stride); i<n; i++) prepare(i,'low');
+    // Keep rapid skimming cheap. Zoom always requests the original immediately.
+    if (n && !navigator.connection?.saveData) {
+      detailTimer = setTimeout(() => {
+        if (!dialog.open || !large.hidden || page !== n || gesture?.drag) return;
+        for (let i=n; i<=end; i++) sharpen(i);
+      }, 200);
     }
     if (selected < n || selected > end) selected = n;
     category.value = selected;
@@ -64,10 +101,31 @@
     large.hidden = !n;
     binding.hidden = !!n;
     large.replaceChildren();
+    large.classList.remove('native');
     if (n) {
       const img = new Image();
-      img.src = pages[n-1].src;
-      img.alt = pages[n-1].title;
+      const item = pages[n-1];
+      img.fetchPriority = 'high';
+      img.width = item.width;
+      img.height = item.height;
+      img.alt = item.title;
+      img.src = sheets[n].querySelector('img').getAttribute('src') || item.preview;
+      const full = new Image();
+      full.fetchPriority = 'high';
+      full.onload = () => {
+        if (!large.contains(img)) return;
+        img.src = item.src;
+        sheets[n].querySelector('img').src = item.src;
+      };
+      full.src = item.src;
+      img.title = 'Нажмите для просмотра в исходном размере';
+      img.onclick = e => {
+        const rect = img.getBoundingClientRect();
+        const x = (e.clientX-rect.left)/rect.width, y = (e.clientY-rect.top)/rect.height;
+        const native = large.classList.toggle('native');
+        img.title = native ? 'По ширине экрана' : 'Нажмите для просмотра в исходном размере';
+        large.scrollTo(x*img.clientWidth-large.clientWidth/2, y*img.clientHeight-large.clientHeight/2);
+      };
       large.append(img);
       large.scrollTo(0,0);
     }
@@ -94,6 +152,7 @@
     if (!flip) return jump(page+direction);
     flip.getRender().finishAnimation();
     if (flip.getState() !== 'read') return;
+    clearTimeout(detailTimer);
     const from = flip.getCurrentPageIndex();
     if (direction > 0) flip.flipNext('bottom');
     else flip.flipPrev('bottom');
@@ -104,8 +163,10 @@
   }
   function measure() {
     const two = desk.clientWidth >= 710 && desk.clientHeight >= 390;
-    const width = Math.floor(Math.min(desk.clientWidth/(two ? 2 : 1),desk.clientHeight*1838/2600,690));
+    const width = Math.floor(Math.min(desk.clientWidth/(two ? 2 : 1),desk.clientHeight*1838/2600,960));
     binding.style.setProperty('--leaf',width+'px');
+    // Avoid fractional compositing offsets on the resting spread.
+    binding.style.top = Math.floor((desk.clientHeight-width*2600/1838)/2)+'px';
     binding.classList.toggle('double',two);
     if (flip) {
       flip.getRender().finishAnimation();
@@ -115,6 +176,7 @@
     }
   }
   function dispose() {
+    clearTimeout(detailTimer);
     flip?.destroy();
     flip = null;
     gesture = null;
@@ -143,7 +205,7 @@
       flip = new St.PageFlip(host, {
         width:1838,height:2600,size:'stretch',minWidth:width+(binding.clientWidth===width ? 1 : 0),
         minHeight:1,maxWidth:1000,maxHeight:1415,showCover:true,autoSize:false,
-        useMouseEvents:false,flippingTime:580,maxShadowOpacity:.48,drawShadow:true
+        useMouseEvents:false,flippingTime:410,maxShadowOpacity:.48,drawShadow:true
       });
       flip.on('flip', event => refresh(event.data));
       flip.loadFromHTML(sheets);
@@ -216,7 +278,11 @@
     const {pos,drag} = gesture;
     gesture = null;
     const end = point(e), dx=end.x-pos.x;
-    if (drag) return flip.userStop(end);
+    if (drag) {
+      flip.userStop(end);
+      refresh(flip.getCurrentPageIndex());
+      return;
+    }
     if (Math.abs(dx)>24) return turn(dx<0 ? 1 : -1);
     if (Math.abs(end.y-pos.y)>20) return;
     const x=pos.x/binding.clientWidth;
