@@ -231,10 +231,45 @@ if (album) {
   album.querySelectorAll('a').forEach((link, index) => viewerLink(link, photos, index));
   function updateAlbum() {
     const number = position(album) + 1;
+    Array.from(album.children).forEach((photo,i) => { photo.tabIndex = i === number-1 ? 0 : -1; });
     count.textContent = number + ' / ' + photos.length;
-    album.parentElement.style.setProperty('--progress', (number * 100 / photos.length) + '%');
+    album.closest('.album').style.setProperty('--progress', (number * 100 / photos.length) + '%');
   }
   updateAlbum();
+  const region = album.closest('.album');
+  const toggle = region.querySelector('.auto-photo');
+  let automatic = !reducedMotion.matches;
+  let visible = false, timer;
+  function schedule() {
+    clearInterval(timer);
+    toggle.textContent = automatic ? 'Ⅱ' : '▷';
+    toggle.setAttribute('aria-label', automatic ? 'Приостановить показ' : 'Включить показ');
+    if (!automatic || !visible || document.hidden) return;
+    timer = setInterval(() => {
+      if (!document.querySelector('dialog[open]')) goTo(album, position(album) + 1);
+    }, 6500);
+  }
+  function stop(event) {
+    if (event.target === toggle) return;
+    automatic = false;
+    schedule();
+  }
+  toggle.onclick = () => { automatic = !automatic; schedule(); };
+  for (const action of ['pointerdown','focusin','wheel']) region.addEventListener(action, stop, {passive:true});
+  region.addEventListener('keydown', e => {
+    if (!['ArrowLeft','ArrowRight'].includes(e.key)) return;
+    e.preventDefault();
+    automatic = false;
+    schedule();
+    goTo(album,position(album) + (e.key === 'ArrowRight' ? 1 : -1));
+  });
+  document.addEventListener('visibilitychange',schedule);
+  if ('IntersectionObserver' in window) new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    schedule();
+  }, {threshold:.45}).observe(album);
+  else visible = true;
+  schedule();
   album.addEventListener('scroll', () => {
     if (parseInt(count.textContent, 10) !== position(album) + 1) updateAlbum();
   });

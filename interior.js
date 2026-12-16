@@ -59,11 +59,14 @@ function garland(host, kind, count) {
     bulb.style.setProperty('--pos', ((i + .5) / count * 100) + '%');
     const t = (i + .5) / count * 2 - 1;
     bulb.style.setProperty('--drop', (100 * Math.sqrt(1 - t * t)) + '%');
+    bulb.style.setProperty('--delay', (-i * 1.73) + 's');
+    bulb.style.setProperty('--cycle', (3.2 + i * 7 % 13 / 5) + 's');
     cord.append(bulb);
   }
   host.append(cord);
 }
 const winter = [11, 0].includes(new Date().getMonth());
+document.querySelectorAll('.sheet').forEach(host => garland(host, 'drape', 12));
 if (winter) {
   document.querySelectorAll('.header,.catalog-heading').forEach(host => {
     garland(host, 'drape', 30);
@@ -71,12 +74,14 @@ if (winter) {
   document.querySelectorAll('.brand-badge').forEach(host => garland(host, 'rim', 16));
   document.querySelectorAll('.floating-nav').forEach(host => garland(host, 'rim', 32));
   garland(document.querySelector('.invitation'), 'drape', 18);
-  document.querySelectorAll('.sheet').forEach(host => garland(host, 'drape', 12));
+
   document.querySelectorAll('.city-frame').forEach(host => garland(host, 'rim', 66));
   document.querySelectorAll('.evening').forEach(host => {
     garland(host, 'drape', 42);
     garland(host, 'drape lower', 42);
   });
+}
+{
   if ('IntersectionObserver' in window) {
     const lights = new IntersectionObserver(entries => entries.forEach(({target, isIntersecting}) => {
       target.style.setProperty('--motion-state', isIntersecting ? 'running' : 'paused');

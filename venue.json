@@ -1,5 +1,5 @@
 {
-  "phone": "",
+  "phone": "+79186457799",
   "message": "",
   "photos": [
     {
@@ -269,5 +269,8 @@
       ],
       "thumb": "assets/venue/pages-f168391f78dd72-thumb.webp"
     }
-  ]
+  ],
+  "address": "Вокзальная улица, 6",
+  "latitude": 56.12829,
+  "longitude": 40.415483
 }
