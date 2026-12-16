@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://artemshlyakov.github.io/uzbrest_site/sitemap.xml
+Sitemap: https://kinchicode.github.io/chayhana-vladimir/sitemap.xml
