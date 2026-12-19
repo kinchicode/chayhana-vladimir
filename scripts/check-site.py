@@ -2,7 +2,7 @@
 """Exercise either the staging preview or the published photo menu."""
 import json
 import sys
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs
 from playwright.sync_api import sync_playwright
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:4173/').rstrip('/') + '/'
@@ -63,12 +63,22 @@ with sync_playwright() as pw:
         page.locator('#cookie-notice [data-consent=no]').click()
         page.reload()
         assert page.locator('#cookie-notice').is_hidden()
+        walk = page.locator('#walk')
+        live = page.locator('[aria-controls="live-map"]')
+        assert walk.is_visible()
+        live.click()
+        assert walk.is_hidden()
         page.locator('.map-gate button').click()
         assert not third_party, third_party
         page.locator('#privacy [data-consent=yes]').click()
         page.frame_locator('iframe').get_by_text('map').wait_for()
         assert len(third_party) == 1 and third_party[0].startswith('https://yandex.ru/map-widget/')
+        assert parse_qs(urlparse(third_party[0]).query)["text"] == ["г. Владимир, Вокзальная улица, 6"]
+        page.locator('[aria-controls="walk"]').click()
+        assert walk.is_visible() and not page.locator('iframe').count()
         page.reload()
+        assert walk.is_visible() and not page.locator('iframe').count()
+        live.click()
         assert page.locator('iframe').count() == 1
         page.locator('footer [data-settings]').click()
         page.locator('#privacy [data-consent=no]').click()
@@ -91,13 +101,41 @@ with sync_playwright() as pw:
             page.keyboard.press('Escape')
             page.locator('.mobile-nav').wait_for(state='hidden')
         page.locator('[data-booking]:visible').first.click()
-        page.locator('#booking-dialog').wait_for()
+        booking = page.locator('#booking-dialog')
+        booking.wait_for()
+        assert booking.locator('a[href^="tel:"]').get_attribute('href') == 'tel:+79186457799'
+        booking.locator('[data-open-menu]').click()
+        page.locator('#reader').wait_for()
+        assert not booking.is_visible()
         page.keyboard.press('Escape')
+        book = page.locator('#reader')
+        # The reduced-motion reader must work without the animation library.
+        featured = page.locator('.highlights [data-sheet]').last
+        if featured.count():
+            index = int(featured.get_attribute('data-sheet')) + 1
+            featured.click()
+            assert book.is_visible() and page.locator('#gallery-dialog').is_hidden()
+            assert book.locator('select').input_value() == str(index)
+            book.locator('.enlarge').click()
+            assert book.locator('.magnified img').is_visible()
+            book.locator('.home-book').click()
+            assert book.locator('.cloth').is_visible()
+            page.keyboard.press('Escape')
+            book.wait_for(state='hidden')
         page.locator('.menu-portal').click()
+        if featured.count():
+            book.locator('.list-link').click()
         page.wait_for_url(BASE+'menu/')
         check_layout(page)
         pages = json.loads(page.locator('#menu-pages').text_content())
         if pages:
+            page.locator('.catalog-book button').click()
+            book.locator('select').select_option(str(len(pages)))
+            assert book.locator('[data-turn="1"]').is_disabled()
+            page.keyboard.press('ArrowLeft')
+            assert book.locator('select').input_value() == str(len(pages)-1)
+            book.locator('.list-link').click()
+            assert not book.is_visible()
             assert page.locator('[data-sheet]').count() == len(pages)
             page.locator('[data-sheet]').first.click()
             viewer(page, len(pages))
@@ -106,13 +144,37 @@ with sync_playwright() as pw:
         page.locator('[data-booking]:visible').first.click()
         link = page.locator('#booking-dialog a[href^="https://yandex.ru/maps/"]')
         assert link.get_attribute('target') == '_blank'
-        assert link.get_attribute('href').endswith('/192/vladimir/')
+        assert parse_qs(urlparse(link.get_attribute('href')).query)['text'] == ['г. Владимир, Вокзальная улица, 6']
         page.keyboard.press('Escape')
         page.locator('.catalog-bottom a[href="privacy/"]').click()
         page.wait_for_url(BASE+'privacy/')
         check_layout(page)
         assert not errors, errors
         print(width, 'OK: consent, gallery, booking, menu, privacy', flush=True)
+        page.close()
+
+    # Test the actual page-turn engine separately from the reduced-motion fallback.
+    for width in (390, 1440):
+        page = browser.new_page(viewport={'width': width, 'height': 820}, ignore_https_errors=True)
+        page.set_default_timeout(12000)
+        page.goto(BASE)
+        page.locator('#cookie-notice [data-consent=no]').click()
+        if page.locator('.highlights [data-sheet]').count():
+            book = page.locator('#reader')
+            page.locator('.menu-portal').click()
+            book.locator('.volume .cloth').first.wait_for()
+            book.locator('[data-turn="1"]').click()
+            expected = '1–2' if width == 1440 else '1'
+            page.wait_for_function("n => document.querySelector('#reader output').value.startsWith(n + ' / ')", arg=expected)
+            pages = json.loads(page.locator('#menu-pages').text_content())
+            assert len(pages) >= 2
+            book.locator('select').select_option('2')
+            book.locator('.enlarge').click()
+            assert book.locator('.magnified img').get_attribute('alt') == pages[1]['title']
+            book.locator('[data-close]').click()
+            book.wait_for(state='hidden')
+            book.locator('.volume').wait_for(state='detached')
+            print(width, 'OK: animated book, contents, zoom, cleanup', flush=True)
         page.close()
 
     page = browser.new_page(java_script_enabled=False, ignore_https_errors=True)

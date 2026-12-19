@@ -9,7 +9,7 @@ function setNav(open) {
   if (!navToggle) return;
   clearTimeout(navCloseTimer);
   navToggle.setAttribute('aria-expanded', String(open));
-  navToggle.setAttribute('aria-label', open ? 'Закрыть навигацию' : 'Открыть навигацию');
+  navToggle.setAttribute('aria-label', open ? 'Р—Р°РєСЂС‹С‚СЊ РЅР°РІРёРіР°С†РёСЋ' : 'РћС‚РєСЂС‹С‚СЊ РЅР°РІРёРіР°С†РёСЋ');
   mobileNav.inert = !open;
   if (open) {
     mobileNav.hidden = false;
@@ -69,7 +69,6 @@ booking.querySelectorAll('a').forEach(a => a.addEventListener('click', () => boo
 // The only optional third-party resource is the interactive city map.
 const notice = document.querySelector('#cookie-notice');
 const privacy = document.querySelector('#privacy');
-const gate = document.querySelector('.map-gate');
 const preference = 'basilik-map-v1';
 const lifetime = 180 * 86400000;
 function readChoice() {
@@ -80,23 +79,26 @@ function readChoice() {
   } catch { /* Private browsing may disable storage. */ }
   return null;
 }
+const liveMap = document.querySelector('#live-map');
+const mapGate = liveMap?.querySelector('.map-gate');
+let hasMapConsent = false;
+function syncMap() {
+  if (!liveMap) return;
+  const frame = liveMap.querySelector('iframe');
+  mapGate.hidden = hasMapConsent;
+  if (!hasMapConsent) {
+    frame?.remove();
+  } else if (!liveMap.hidden && !frame) {
+    const template = document.querySelector('#basilik-map-content');
+    liveMap.append(template.content.cloneNode(true));
+  }
+}
 function applyChoice(value) {
+  hasMapConsent = value === 'yes';
+  syncMap();
   notice.hidden = Boolean(value);
   document.querySelector('#choice-state').textContent = value === 'yes'
-    ? 'Необязательные cookie разрешены.' : 'Необязательные cookie отключены.';
-  if (!gate) return;
-  const frame = gate.parentElement.querySelector('iframe');
-  gate.hidden = value === 'yes';
-  if (!gate.hidden) {
-    frame?.remove();
-  } else if (!frame) {
-    const map = document.createElement('iframe');
-    map.title = 'Яндекс Карты — Владимир';
-    map.loading = 'lazy';
-    map.referrerPolicy = 'no-referrer';
-    map.src = 'https://yandex.ru/map-widget/v1/?ll=40.406635%2C56.129057&z=13&lang=ru_RU';
-    gate.after(map);
-  }
+    ? 'РќРµРѕР±СЏР·Р°С‚РµР»СЊРЅС‹Рµ cookie СЂР°Р·СЂРµС€РµРЅС‹.' : 'РќРµРѕР±СЏР·Р°С‚РµР»СЊРЅС‹Рµ cookie РѕС‚РєР»СЋС‡РµРЅС‹.';
 }
 applyChoice(readChoice());
 window.addEventListener('storage', e => {
@@ -141,9 +143,9 @@ function zoomTo(on) {
   if (on) frame.querySelector('img').src = slides[current].src;
   frame.classList.toggle('zoomed', on);
   stage.classList.toggle('zoom-active', on);
-  zoom.textContent = on ? '−' : '+';
+  zoom.textContent = on ? 'в€’' : '+';
   zoom.setAttribute('aria-pressed', String(on));
-  zoom.setAttribute('aria-label', on ? 'Уменьшить' : 'Увеличить');
+  zoom.setAttribute('aria-label', on ? 'РЈРјРµРЅСЊС€РёС‚СЊ' : 'РЈРІРµР»РёС‡РёС‚СЊ');
   frame.scrollTo(0, 0);
 }
 function displaySlide(index) {
@@ -210,7 +212,7 @@ gallery.addEventListener('close', () => {
 });
 const courtyard = document.querySelector('.courtyard-photo');
 if (courtyard) courtyard.onclick = () => openViewer([{
-  title:'Роспись зала чайханы «Базилик»', src:'assets/venue/mural.webp', preview:'assets/venue/mural-small.webp'
+  title:'Р РѕСЃРїРёСЃСЊ Р·Р°Р»Р° С‡Р°Р№С…Р°РЅС‹ В«Р‘Р°Р·РёР»РёРєВ»', src:'assets/venue/mural.webp', preview:'assets/venue/mural-small.webp'
 }], 0);
 
 function viewerLink(link, list, index) {
@@ -220,7 +222,12 @@ function viewerLink(link, list, index) {
     openViewer(list, index);
   };
 }
-document.querySelectorAll('[data-sheet]').forEach(link => viewerLink(link, pages, Number(link.dataset.sheet)));
+document.querySelectorAll('#full-menu-page [data-sheet]').forEach(link => viewerLink(link, pages, Number(link.dataset.sheet)));
+const kitchen = document.querySelector('.kitchen-photo');
+if (kitchen) {
+  const image = kitchen.querySelector('img');
+  viewerLink(kitchen, [{title: image.alt, src: kitchen.href, preview: image.src}], 0);
+}
 if (album) {
   const count = document.querySelector('.album-bar output');
   album.querySelectorAll('a').forEach((link, index) => viewerLink(link, photos, index));
@@ -234,4 +241,53 @@ if (album) {
     if (parseInt(count.textContent, 10) !== position(album) + 1) updateAlbum();
   });
   document.querySelectorAll('[data-move]').forEach(b => b.onclick = () => goTo(album, position(album) + Number(b.dataset.move)));
+}
+
+// The route and its moving point use the same coordinates as the painted scene.
+if (document.querySelector('#live-map')) {
+  const toggle = document.querySelector('.map-switch');
+  const plan = document.querySelector('#plan');
+  const line = plan.querySelector('#footpath');
+  const traceLine = plan.querySelector('.trace');
+  const point = plan.querySelector('.walker');
+  const length = line.getTotalLength();
+  let animation;
+  function paint(progress) {
+    const pos = line.getPointAtLength(length * progress);
+    traceLine.style.strokeDasharray = (length * progress) + ' ' + (length + 1);
+    point.setAttribute('cx', pos.x);
+    point.setAttribute('cy', pos.y);
+  }
+  function trace() {
+    cancelAnimationFrame(animation);
+    if (reducedMotion.matches || plan.hidden) return paint(1);
+    const start = performance.now();
+    function draw(now) {
+      const t = Math.min(1, Math.max(0, (now - start) / 3200));
+      paint(t * t * (3 - 2 * t));
+      if (t < 1) animation = requestAnimationFrame(draw);
+    }
+    draw(start);
+  }
+  if ('IntersectionObserver' in window) {
+    if (!reducedMotion.matches) paint(0);
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.intersectionRatio >= .4)) return;
+      observer.disconnect();
+      trace();
+    }, {threshold:.4});
+    observer.observe(plan);
+  }
+  reducedMotion.addEventListener('change', trace);
+  toggle.hidden = false;
+  const buttons = toggle.querySelectorAll('button');
+  buttons.forEach(button => button.onclick = () => {
+    if (button.getAttribute('aria-pressed') === 'true') return;
+    buttons.forEach(item => {
+      item.setAttribute('aria-pressed', String(item === button));
+      document.getElementById(item.getAttribute('aria-controls')).hidden = item !== button;
+    });
+    syncMap();
+    trace();
+  });
 }
