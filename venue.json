@@ -1,5 +1,7 @@
 {
-  "phone": "+79186457799",
+  "street": "Вокзальная улица, 6",
+  "hours": "10:00–22:00",
+  "phone": "+7 (918) 645-77-99",
   "message": "",
   "photos": [
     {
@@ -269,8 +271,5 @@
       ],
       "thumb": "assets/venue/pages-f168391f78dd72-thumb.webp"
     }
-  ],
-  "address": "Вокзальная улица, 6",
-  "latitude": 56.12829,
-  "longitude": 40.415483
+  ]
 }

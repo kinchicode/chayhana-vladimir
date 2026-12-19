@@ -54,3 +54,4 @@
 
 .steam,.scene-pendant,.frame-pendant{animation-play-state:var(--motion-state,running)}
 .page-idle .steam,.page-idle .scene-pendant,.page-idle .frame-pendant{animation-play-state:paused}
+@media(max-width:620px){#place{overflow-x:clip}}

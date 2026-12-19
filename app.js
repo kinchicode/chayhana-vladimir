@@ -9,7 +9,7 @@ function setNav(open) {
   if (!navToggle) return;
   clearTimeout(navCloseTimer);
   navToggle.setAttribute('aria-expanded', String(open));
-  navToggle.setAttribute('aria-label', open ? 'Закрыть навигацию' : 'Открыть навигацию');
+  navToggle.setAttribute('aria-label', open ? 'Р—Р°РєСЂС‹С‚СЊ РЅР°РІРёРіР°С†РёСЋ' : 'РћС‚РєСЂС‹С‚СЊ РЅР°РІРёРіР°С†РёСЋ');
   mobileNav.inert = !open;
   if (open) {
     mobileNav.hidden = false;
@@ -67,8 +67,8 @@ if (location.hash === '#menu/all') location.replace(new URL('menu/', document.ba
 booking.querySelectorAll('a').forEach(a => a.addEventListener('click', () => booking.close()));
 
 // The only optional third-party resource is the interactive city map.
+const notice = document.querySelector('#cookie-notice');
 const privacy = document.querySelector('#privacy');
-const gate = document.querySelector('.map-gate');
 const preference = 'basilik-map-v1';
 const lifetime = 180 * 86400000;
 function readChoice() {
@@ -79,29 +79,26 @@ function readChoice() {
   } catch { /* Private browsing may disable storage. */ }
   return null;
 }
-let mapChoice;
-function applyChoice(value) {
-  mapChoice = value;
-  document.querySelector('#choice-state').textContent = value === 'yes'
-    ? 'Необязательные cookie разрешены.' : 'Необязательные cookie отключены.';
-  if (!gate) return;
-  const frame = gate.parentElement.querySelector('iframe');
-  gate.hidden = value === 'yes';
-  const pan = document.querySelector('#pan-map');
-  pan.hidden = !gate.hidden;
-  if (!gate.hidden) {
-    gate.parentElement.parentElement.classList.remove('explore');
-    pan.textContent = 'Включить управление картой';
+const liveMap = document.querySelector('#live-map');
+const mapGate = liveMap?.querySelector('.map-gate');
+let hasMapConsent = false;
+function syncMap() {
+  if (!liveMap) return;
+  const frame = liveMap.querySelector('iframe');
+  mapGate.hidden = hasMapConsent;
+  if (!hasMapConsent) {
     frame?.remove();
-  } else if (!frame && !gate.closest('#live-map').hidden) {
-    const map = document.createElement('iframe');
-    map.title = 'Чайхана Базилик — Владимир, Вокзальная улица, 6';
-    map.loading = 'lazy';
-    map.referrerPolicy = 'no-referrer';
-    map.src = 'https://yandex.ru/map-widget/v1/?ll=40.415483%2C56.128290&pt=40.415483%2C56.128290,pm2rdm&z=15&lang=ru_RU';
-    map.tabIndex = -1;
-    gate.after(map);
+  } else if (!liveMap.hidden && !frame) {
+    const template = document.querySelector('#basilik-map-content');
+    liveMap.append(template.content.cloneNode(true));
   }
+}
+function applyChoice(value) {
+  hasMapConsent = value === 'yes';
+  syncMap();
+  notice.hidden = Boolean(value);
+  document.querySelector('#choice-state').textContent = value === 'yes'
+    ? 'РќРµРѕР±СЏР·Р°С‚РµР»СЊРЅС‹Рµ cookie СЂР°Р·СЂРµС€РµРЅС‹.' : 'РќРµРѕР±СЏР·Р°С‚РµР»СЊРЅС‹Рµ cookie РѕС‚РєР»СЋС‡РµРЅС‹.';
 }
 applyChoice(readChoice());
 window.addEventListener('storage', e => {
@@ -146,9 +143,9 @@ function zoomTo(on) {
   if (on) frame.querySelector('img').src = slides[current].src;
   frame.classList.toggle('zoomed', on);
   stage.classList.toggle('zoom-active', on);
-  zoom.textContent = on ? '−' : '+';
+  zoom.textContent = on ? 'в€’' : '+';
   zoom.setAttribute('aria-pressed', String(on));
-  zoom.setAttribute('aria-label', on ? 'Уменьшить' : 'Увеличить');
+  zoom.setAttribute('aria-label', on ? 'РЈРјРµРЅСЊС€РёС‚СЊ' : 'РЈРІРµР»РёС‡РёС‚СЊ');
   frame.scrollTo(0, 0);
 }
 function displaySlide(index) {
@@ -161,7 +158,7 @@ function displaySlide(index) {
     const slide = slides[n];
     if (!slide) continue;
     const image = stage.children[n].firstChild;
-    if (n === current && (stage.clientWidth * devicePixelRatio > 720 || slides === pages)) {
+    if (n === current && stage.clientWidth > 720) {
       image.src = slide.src;
     } else if (!image.hasAttribute('src')) image.src = slide.preview || slide.src;
   }
@@ -215,7 +212,7 @@ gallery.addEventListener('close', () => {
 });
 const courtyard = document.querySelector('.courtyard-photo');
 if (courtyard) courtyard.onclick = () => openViewer([{
-  title:'Роспись зала чайханы «Базилик»', src:'assets/venue/mural.webp', preview:'assets/venue/mural-small.webp'
+  title:'Р РѕСЃРїРёСЃСЊ Р·Р°Р»Р° С‡Р°Р№С…Р°РЅС‹ В«Р‘Р°Р·РёР»РёРєВ»', src:'assets/venue/mural.webp', preview:'assets/venue/mural-small.webp'
 }], 0);
 
 function viewerLink(link, list, index) {
@@ -226,110 +223,71 @@ function viewerLink(link, list, index) {
   };
 }
 document.querySelectorAll('#full-menu-page [data-sheet]').forEach(link => viewerLink(link, pages, Number(link.dataset.sheet)));
+const kitchen = document.querySelector('.kitchen-photo');
+if (kitchen) {
+  const image = kitchen.querySelector('img');
+  viewerLink(kitchen, [{title: image.alt, src: kitchen.href, preview: image.src}], 0);
+}
 if (album) {
   const count = document.querySelector('.album-bar output');
   album.querySelectorAll('a').forEach((link, index) => viewerLink(link, photos, index));
   function updateAlbum() {
     const number = position(album) + 1;
-    Array.from(album.children).forEach((photo,i) => { photo.tabIndex = i === number-1 ? 0 : -1; });
     count.textContent = number + ' / ' + photos.length;
-    album.closest('.album').style.setProperty('--progress', (number * 100 / photos.length) + '%');
+    album.parentElement.style.setProperty('--progress', (number * 100 / photos.length) + '%');
   }
   updateAlbum();
-  const region = album.closest('.album');
-  region.addEventListener('keydown', e => {
-    if (!['ArrowLeft','ArrowRight'].includes(e.key)) return;
-    e.preventDefault();
-    movePhoto(e.key === 'ArrowRight' ? 1 : -1);
-  });
   album.addEventListener('scroll', () => {
     if (parseInt(count.textContent, 10) !== position(album) + 1) updateAlbum();
   });
-  function movePhoto(delta) {
-    const target = position(album) + delta;
-    goTo(album, target, target < 0 || target >= photos.length);
-  }
-  region.querySelectorAll('[data-move]').forEach(b => b.onclick = () => {
-    b.focus({preventScroll:true});
-    movePhoto(Number(b.dataset.move));
-  });
+  document.querySelectorAll('[data-move]').forEach(b => b.onclick = () => goTo(album, position(album) + Number(b.dataset.move)));
 }
 
-// Keep the dock stable through overscroll, small reversals and keyboard resizing.
-(() => {
-  const dock = document.querySelector('.floating-nav');
-  if (!dock) return;
-  let anchor = scrollY, last = scrollY, direction = 0;
-  addEventListener('scroll', () => {
-    const end = Math.max(0, document.documentElement.scrollHeight - innerHeight);
-    const y = Math.max(0, Math.min(end, scrollY));
-    const sign = Math.sign(y - last);
-    if (!sign) return;
-    if (sign !== direction) anchor = last;
-    direction = sign;
-    last = y;
-    if (document.body.classList.contains('modal-open')) return;
-    if (y < 12 || y >= end - 8 || y - anchor < -14) dock.classList.remove('away');
-    else if (y - anchor > 34) dock.classList.add('away');
-  }, {passive:true});
-  const keyboard = () => dock.classList.toggle('typing',
-    document.activeElement.matches('input,textarea,select,[contenteditable=true]') ||
-    (window.visualViewport?.height || innerHeight) < innerHeight * .74);
-  document.addEventListener('focusin', keyboard);
-  document.addEventListener('focusout', () => requestAnimationFrame(keyboard));
-  window.visualViewport?.addEventListener('resize', keyboard);
-})();
-
-if (gate) {
-  const paper = document.querySelector('#drawing');
-  const live = document.querySelector('#live-map');
-  const pan = document.querySelector('#pan-map');
-  function allowPan(enabled) {
-    live.classList.toggle('explore', enabled);
-    pan.textContent = enabled ? 'Вернуть прокрутку страницы' : 'Включить управление картой';
-    const frame = live.querySelector('iframe');
-    if (frame) frame.tabIndex = enabled ? 0 : -1;
+// The route and its moving point use the same coordinates as the painted scene.
+if (document.querySelector('#live-map')) {
+  const toggle = document.querySelector('.map-switch');
+  const plan = document.querySelector('#plan');
+  const line = plan.querySelector('#footpath');
+  const traceLine = plan.querySelector('.trace');
+  const point = plan.querySelector('.walker');
+  const length = line.getTotalLength();
+  let animation;
+  function paint(progress) {
+    const pos = line.getPointAtLength(length * progress);
+    traceLine.style.strokeDasharray = (length * progress) + ' ' + (length + 1);
+    point.setAttribute('cx', pos.x);
+    point.setAttribute('cy', pos.y);
   }
-  pan.onclick = () => allowPan(!live.classList.contains('explore'));
-  const switches = document.querySelectorAll('.view-switch button');
-  switches.forEach((button, i) => button.onclick = () => {
-    switches.forEach(b => b.setAttribute('aria-pressed', String(b === button)));
-    live.hidden = i === 0;
-    paper.hidden = !live.hidden;
-    applyChoice(mapChoice);
-    allowPan(false);
-  });
-
-  const atlas = paper.querySelector('svg');
-  const walk = paper.querySelector('#walk');
-  const dot = paper.querySelector('.traveller');
-  const length = walk.getTotalLength();
-  atlas.style.setProperty('--distance', length);
-  let frameId;
-  function play() {
-    cancelAnimationFrame(frameId);
-    atlas.classList.remove('playing');
-    if (reducedMotion.matches) return;
-    void atlas.getBoundingClientRect();
-    atlas.classList.add('playing');
-    const start = performance.now() + 900;
-    function tick(now) {
-      const t = Math.min(1, Math.max(0, (now - start) / 2300));
-      const p = walk.getPointAtLength(length * t);
-      dot.setAttribute('transform', 'translate(' + p.x + ' ' + p.y + ')');
-      if (paper.hidden) atlas.classList.remove('playing');
-      else if (t < 1 && !reducedMotion.matches) frameId = requestAnimationFrame(tick);
+  function trace() {
+    cancelAnimationFrame(animation);
+    if (reducedMotion.matches || plan.hidden) return paint(1);
+    const start = performance.now();
+    function draw(now) {
+      const t = Math.min(1, Math.max(0, (now - start) / 3200));
+      paint(t * t * (3 - 2 * t));
+      if (t < 1) animation = requestAnimationFrame(draw);
     }
-    tick(performance.now());
+    draw(start);
   }
-  document.querySelector('#again').onclick = play;
   if ('IntersectionObserver' in window) {
+    if (!reducedMotion.matches) paint(0);
     const observer = new IntersectionObserver(entries => {
-      if (entries.some(e => e.isIntersecting)) {
-        observer.disconnect();
-        play();
-      }
-    }, {threshold:.28});
-    observer.observe(atlas);
+      if (!entries.some(entry => entry.intersectionRatio >= .4)) return;
+      observer.disconnect();
+      trace();
+    }, {threshold:.4});
+    observer.observe(plan);
   }
+  reducedMotion.addEventListener('change', trace);
+  toggle.hidden = false;
+  const buttons = toggle.querySelectorAll('button');
+  buttons.forEach(button => button.onclick = () => {
+    if (button.getAttribute('aria-pressed') === 'true') return;
+    buttons.forEach(item => {
+      item.setAttribute('aria-pressed', String(item === button));
+      document.getElementById(item.getAttribute('aria-controls')).hidden = item !== button;
+    });
+    syncMap();
+    trace();
+  });
 }

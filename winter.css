@@ -1,0 +1,30 @@
+
+#top,#menu,#visit{position:relative;overflow-x:clip}
+.velvet{position:absolute;pointer-events:none;top:8%;left:-3vw;width:clamp(124px,16vw,330px);aspect-ratio:294/112;background:url(assets/velvet.svg) center/contain no-repeat;opacity:.76;filter:drop-shadow(0 4px 3px #210e1359);transform:rotate(-25deg);z-index:2}
+#menu .velvet{left:auto;right:-4vw;top:2%;transform:rotate(26deg)}
+#visit .velvet{top:0;transform:rotate(-14deg)}
+@media(max-width:1550px){.velvet{width:12vw;left:-4vw;top:3%}#menu .velvet{top:0}}
+@media(max-width:900px){.velvet{width:100px;left:-34px}#top .velvet{display:none}#menu .velvet{right:-34px}}
+#plan svg{display:block;width:100%;height:auto;font-family:Georgia,serif}
+#map .map-switch{flex-wrap:wrap;justify-content:center}
+#map .map-switch button{font-size:clamp(18px,1.6vw,23px);padding-inline:10px}
+#map .city-copy p{line-height:1.45;margin-block:12px}
+.from-me{display:block;text-align:center;margin:18px auto;text-decoration:underline;text-underline-offset:4px}
+.guest-info{padding-block:52px 80px;color:var(--paper)}
+.guest-info h2{font:400 44px/1.2 var(--hand);margin-bottom:20px}
+.guest-info details{border-top:1px solid #efd6a94d;padding:16px 0}
+.guest-info summary{font:400 clamp(23px,2.4vw,32px)/1.2 var(--hand);cursor:pointer}
+.guest-info p{max-width:65ch;line-height:1.6;margin:14px 0}
+.guest-info a{text-decoration:underline}
+
+#visit .mirrored{left:auto;right:-3vw;transform:scaleX(-1) rotate(-14deg)}
+@media(max-width:1550px){#visit .mirrored{right:-4vw}}
+@media(max-width:900px){#visit .velvet{width:80px}#visit .mirrored{right:-34px}}
+@media(min-width:1000px){#map{grid-template-columns: minmax(270px,1fr) 2.2fr;gap:32px}}
+#live-map{position:relative;aspect-ratio:860/576;min-height:240px;background:#fff2d6}
+#live-map iframe{display:block;position:absolute;inset:0;width:100%;height:100%;border:0}
+#live-map .map-gate:not([hidden]){display:grid;place-content:center;justify-items:center;gap:12px;padding:20px;text-align:center}
+#live-map .map-gate a{color:#722038;text-decoration:underline}
+.city-frame::before,.city-frame::after{pointer-events:none}
+.map-external{display:none}
+.city-view:has(#live-map:not([hidden])) .map-external{display:inline-block;text-align:center;text-decoration:underline;text-underline-offset:3px}
